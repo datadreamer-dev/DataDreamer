@@ -4,13 +4,19 @@
 import contextlib
 from unittest.mock import patch
 
-from datasets.iterable_dataset import (
-    ArrowExamplesIterable,
-    ExamplesIterable,
-    TypedExamplesIterable,
-)
+from datasets.iterable_dataset import ArrowExamplesIterable, ExamplesIterable
 
-__original_init_state_dict = TypedExamplesIterable._init_state_dict
+# datasets 3.3 renamed the wrapper used to initialize iterable state.
+try:
+    from datasets.iterable_dataset import (
+        FormattedExamplesIterable as StateResetExamplesIterable,
+    )
+except ImportError:
+    from datasets.iterable_dataset import (
+        TypedExamplesIterable as StateResetExamplesIterable,
+    )
+
+__original_init_state_dict = StateResetExamplesIterable._init_state_dict
 __original_examples__iter__ = ExamplesIterable.__iter__
 __original_arrowexamples__iter__ = ArrowExamplesIterable.__iter__
 _should_reset_state_dict = False
@@ -40,9 +46,8 @@ def apply_datasets_reset_state_hack():
         self._state_dict = None  # Set to None to ensure it is reset
         return __original_init_state_dict(self)
 
-    with patch(
-        "datasets.iterable_dataset.TypedExamplesIterable._init_state_dict",
-        patched_init_state_dict,
+    with patch.object(
+        StateResetExamplesIterable, "_init_state_dict", patched_init_state_dict
     ):
         yield None
 
